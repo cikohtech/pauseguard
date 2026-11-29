@@ -37,6 +37,18 @@
     "title": "Page not found",
     "home": "Back to the home page"
   },
+  "viewer": {
+    "close": "Close viewer",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "reset": "Reset zoom",
+    "prev": "Previous image",
+    "next": "Next image",
+    "position": "{{n}} of {{total}}",
+    "hint": "Pinch or double-tap to zoom",
+    "open": "View full size",
+    "tile": "View"
+  },
   "customer": {
     "frame": {
       "intro": "A mock mobile banking app. Pick a customer, make a transfer, and {{product}} checks the conversation behind it.",
@@ -183,6 +195,13 @@
       "pasteLabel": "The message you received",
       "pastePlaceholder": "Paste the chat or SMS here",
       "remove": "Remove {{name}}",
+      "removeShort": "Remove",
+      "view": "View {{name}} full screen",
+      "expandText": "Write your answer full screen",
+      "expandPaste": "Open the pasted chat full screen",
+      "done": "Done",
+      "chars": "{{count}} / {{max}} characters",
+      "pasteClipboard": "Paste from clipboard",
       "pastedItem": "Pasted message",
       "demo": "Use the demo answer",
       "demoHint": "Fills in this customer's answer and evidence",

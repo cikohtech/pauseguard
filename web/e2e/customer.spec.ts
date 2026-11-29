@@ -101,6 +101,63 @@ test('Aisyah: tenancy PDF → GREEN, then the transfer goes through', async ({ p
   expect(api.requests.some((r) => r.method === 'PUT' && r.path.endsWith('Tenancy_Agreement_Bishan.pdf'))).toBe(true)
 })
 
+test('viewing what you shared: the screenshot full screen, the pasted chat in a full-screen editor', async ({ page }) => {
+  await fakeApi(page)
+  const sheet = await startTransfer(page, /Mrs Tan/, 'tan')
+  await sheet.getByRole('button', { name: 'Use the demo answer' }).click()
+
+  // The screenshot opens in the viewer, and zooms.
+  await sheet.getByRole('button', { name: 'View WhatsApp_2026-10-11.png full screen' }).click()
+  const viewer = page.getByTestId('image-viewer')
+  await expect(viewer.getByRole('img', { name: 'WhatsApp_2026-10-11.png' })).toBeVisible()
+  await scan(page, 'viewer-checkin-tan')
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(viewer.getByRole('button', { name: /Reset zoom/ })).toBeVisible()
+  await scan(page, 'viewer-checkin-tan-zoomed')
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+  await expect(sheet).toBeVisible() // only the viewer closed
+
+  // A long answer: the field grows, and the full-screen editor edits the same text.
+  const answer = sheet.getByRole('textbox', { name: 'Tell us more (optional)' })
+  const before = (await answer.boundingBox())!.height
+  await answer.fill('He said he was from the MAS.\nHe said my account was used for money laundering.\nHe told me to move my savings to a safe account today.')
+  expect((await answer.boundingBox())!.height).toBeGreaterThan(before)
+  await sheet.getByRole('button', { name: 'Write your answer full screen' }).click()
+  const editor = page.getByTestId('text-editor')
+  const full = editor.getByRole('textbox', { name: 'Tell us more (optional)' })
+  await expect(full).toBeFocused()
+  await full.press('End')
+  await full.type(' I was scared.')
+  await scan(page, 'editor-tan')
+  await editor.getByRole('button', { name: 'Done' }).last().click()
+  await expect(editor).toBeHidden()
+  await expect(answer).toHaveValue(/safe account today\. I was scared\.$/)
+
+  // The verdict's screenshot opens full screen with its numbered boxes.
+  await sheet.getByRole('button', { name: 'Check now' }).click()
+  await expect(page.getByTestId('verdict-RED')).toBeVisible()
+  await page.getByRole('button', { name: 'View full size: WhatsApp_2026-10-11.png' }).click()
+  await expect(viewer.getByRole('button', { name: /^Warning sign 1:/ })).toBeVisible()
+  await viewer.getByRole('button', { name: /^Warning sign 1:/ }).click()
+  await scan(page, 'viewer-verdict-tan')
+  await viewer.getByRole('button', { name: 'Close viewer' }).click()
+  await expect(viewer).toBeHidden()
+})
+
+test('Raj: the pasted chat opens full screen', async ({ page }) => {
+  await fakeApi(page)
+  const sheet = await startTransfer(page, /Raj Kumar/, 'raj')
+  await sheet.getByRole('button', { name: 'Use the demo answer' }).click()
+  await sheet.getByRole('button', { name: 'Open the pasted chat full screen' }).click()
+  const editor = page.getByTestId('text-editor')
+  await expect(editor.getByRole('textbox', { name: 'The message you received' })).toHaveValue(/Kelly from TaskStar/)
+  await scan(page, 'editor-raj')
+  await page.keyboard.press('Escape')
+  await expect(editor).toBeHidden()
+  await expect(sheet.getByLabel('The message you received')).toHaveValue(/Kelly from TaskStar/)
+})
+
 /** Presses Tab until `target` has focus (fails if it is not reachable by keyboard). */
 async function tabTo(page: Page, target: Locator, max = 40) {
   for (let i = 0; i < max; i++) {

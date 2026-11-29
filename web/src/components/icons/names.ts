@@ -98,5 +98,10 @@ export type IconName =
   | 'wand_stars'
   | 'edit_note'
   | 'arrow_drop_down'
+  | 'open_in_full'
+  | 'close_fullscreen'
+  | 'zoom_in'
+  | 'zoom_out'
+  | 'chevron_left'
 
 export type IconSet = Record<string, string>

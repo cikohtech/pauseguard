@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import { Icon, Sparkle } from '@/components/icons/Icon'
+import { ImageViewer } from '@/components/ImageViewer'
+import { AutosizeTextarea } from '@/components/m3/AutosizeTextarea'
 import { LoadingIndicator, Shape } from '@/components/m3/Expressive'
 import { Field } from '@/components/m3/Field'
 import { button, chip, fieldBase, iconButton } from '@/components/m3/styles'
 import { PauseGuardLogo } from '@/components/ShieldMark'
 import { usePortalContainer } from '@/customer/portal'
 import { StepTicks } from '@/customer/components/StepTicks'
+import { TextEditorSheet } from '@/customer/components/TextEditorSheet'
 import type { DemoPersona } from '@/customer/demo'
 import { loadDemoFile, loadDemoText } from '@/customer/demo'
 import { errorKey } from '@/customer/errors'
@@ -38,6 +41,7 @@ interface Item {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const MAX_TEXT = 4000
 
 /**
  * Screen 5 + 6: the check-in bottom sheet ("Quick safety check"): the question, quick replies,
@@ -60,6 +64,7 @@ export function CheckInSheet({
   const fileInput = useRef<HTMLInputElement>(null)
   const analysingTitle = useRef<HTMLHeadingElement>(null)
   const errorLine = useRef<HTMLParagraphElement>(null)
+  const pasteArea = useRef<HTMLTextAreaElement>(null)
 
   const [phase, setPhase] = useState<'answer' | 'analysing'>('answer')
   const [reply, setReply] = useState<string | null>(null)
@@ -68,6 +73,8 @@ export function CheckInSheet({
   const [pasted, setPasted] = useState<string | null>(null) // null: the paste box is closed
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState(initialProgress)
+  const [viewing, setViewing] = useState<number | null>(null) // index into `shots`
+  const [editing, setEditing] = useState<'text' | 'paste' | null>(null) // the full-screen editor
 
   useEffect(() => {
     if (phase === 'analysing') analysingTitle.current?.focus()
@@ -85,6 +92,8 @@ export function CheckInSheet({
   const count = items.length + (hasPaste ? 1 : 0)
   // an open paste box takes one of the 3 evidence slots
   const full = items.length + (pasted !== null ? 1 : 0) >= MAX_EVIDENCE_ITEMS
+  // the images, for the full-screen viewer (`i`: the item's index)
+  const shots = items.flatMap((it, i) => (it.preview ? [{ it, i }] : []))
 
   const addFiles = (files: Iterable<File>) => {
     setError(null)
@@ -217,6 +226,16 @@ export function CheckInSheet({
 
   const analysing = phase === 'analysing'
   const textArea = cn(fieldBase, 'resize-none py-4 placeholder:opacity-0 focus:placeholder:opacity-100')
+  const expandButton = (which: 'text' | 'paste', className?: string) => (
+    <button
+      type="button"
+      onClick={() => setEditing(which)}
+      aria-label={which === 'text' ? t('customer.checkin.expandText') : t('customer.checkin.expandPaste')}
+      className={iconButton('standard', cn('absolute top-1 right-1 size-11 [&_svg]:size-5', className))}
+    >
+      <Icon name="open_in_full" />
+    </button>
+  )
 
   return (
     <Dialog open={open} onOpenChange={(o) => !analysing && onOpenChange(o)}>
@@ -314,31 +333,50 @@ export function CheckInSheet({
               </fieldset>
 
               <Field htmlFor={`${id}-text`} label={t('customer.checkin.textLabel')} className="mt-6">
-                <textarea
+                <AutosizeTextarea
                   id={`${id}-text`}
                   rows={2}
-                  maxLength={4000}
+                  maxHeight={168}
+                  maxLength={MAX_TEXT}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   placeholder={t('customer.checkin.textPlaceholder')}
-                  className={textArea}
+                  className={cn(textArea, 'pr-12')}
                 />
+                {expandButton('text')}
               </Field>
 
               {items.length > 0 && (
-                <ul className="mt-5 flex flex-wrap gap-3" aria-label={t('customer.checkin.add')}>
+                <ul className="mt-5 flex flex-wrap gap-3 pt-2" aria-label={t('customer.checkin.add')}>
                   {items.map((it, i) => (
                     <li key={`${it.file.name}-${i}`} className="pop-in relative">
                       {it.preview ? (
-                        <img
-                          src={it.preview}
-                          alt={it.file.name}
-                          className="size-24 rounded-lg border border-outline-variant object-cover object-top"
-                        />
+                        <span className="group/shot relative block h-36 w-[6.5rem] overflow-hidden rounded-lg border border-outline-variant bg-surface-container-highest">
+                          <img
+                            src={it.preview}
+                            alt={it.file.name}
+                            className="size-full object-cover object-top transition-transform duration-300 ease-standard group-hover/shot:scale-[1.04]"
+                          />
+                          {/* a sibling over the image (a button's children are presentational) */}
+                          <button
+                            type="button"
+                            onClick={() => setViewing(shots.findIndex((s) => s.i === i))}
+                            aria-label={t('customer.checkin.view', { name: it.file.name })}
+                            className="ripple absolute inset-0 flex items-end rounded-lg"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="flex w-full items-center gap-1 bg-gradient-to-t from-black/75 to-transparent px-2 pt-5 pb-1.5 text-label-s font-medium text-white"
+                            >
+                              <Icon name="zoom_in" className="size-4" />
+                              <span className="truncate">{t('viewer.tile')}</span>
+                            </span>
+                          </button>
+                        </span>
                       ) : (
-                        <span className="flex size-24 flex-col items-center justify-center gap-1.5 rounded-lg bg-surface-container-highest px-2 text-center">
-                          <Icon name="picture_as_pdf" className="size-7 text-error" />
-                          <span className="line-clamp-2 text-label-s break-all text-on-surface-variant">{it.file.name}</span>
+                        <span className="flex h-36 w-[6.5rem] flex-col items-center justify-center gap-1.5 rounded-lg bg-surface-container-highest px-2 text-center">
+                          <Icon name="picture_as_pdf" className="size-8 text-error" />
+                          <span className="line-clamp-3 text-label-s break-all text-on-surface-variant">{it.file.name}</span>
                         </span>
                       )}
                       <button
@@ -357,15 +395,18 @@ export function CheckInSheet({
               {pasted !== null && (
                 <div className="rise-in mt-6">
                   <Field htmlFor={`${id}-paste`} label={t('customer.checkin.pasteLabel')}>
-                    <textarea
+                    <AutosizeTextarea
+                      ref={pasteArea}
                       id={`${id}-paste`}
                       rows={4}
-                      maxLength={4000}
+                      maxHeight={260}
+                      maxLength={MAX_TEXT}
                       value={pasted}
                       onChange={(e) => setPasted(e.target.value)}
                       placeholder={t('customer.checkin.pastePlaceholder')}
                       className={cn(textArea, 'pr-12 text-body-m')}
                     />
+                    {expandButton('paste', 'top-auto bottom-1')}
                     <button
                       type="button"
                       onClick={() => setPasted(null)}
@@ -392,7 +433,10 @@ export function CheckInSheet({
                 {pasted === null && (
                   <button
                     type="button"
-                    onClick={() => setPasted('')}
+                    onClick={() => {
+                      setPasted('')
+                      requestAnimationFrame(() => pasteArea.current?.focus())
+                    }}
                     disabled={full}
                     className={button('outlined', 'md', 'min-h-12 px-5')}
                   >
@@ -450,6 +494,38 @@ export function CheckInSheet({
           </>
         )}
       </DialogContent>
+      <TextEditorSheet
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        label={editing === 'paste' ? t('customer.checkin.pasteLabel') : t('customer.checkin.textLabel')}
+        value={editing === 'paste' ? (pasted ?? '') : text}
+        onChange={editing === 'paste' ? setPasted : setText}
+        placeholder={editing === 'paste' ? t('customer.checkin.pastePlaceholder') : t('customer.checkin.textPlaceholder')}
+        maxLength={MAX_TEXT}
+        clipboard={editing === 'paste'}
+      />
+      <ImageViewer
+        images={shots.map(({ it }) => ({ src: it.preview!, name: it.file.name, alt: it.file.name }))}
+        index={viewing}
+        onIndexChange={setViewing}
+        container={container}
+        actions={
+          viewing !== null && shots[viewing] ? (
+            <button
+              type="button"
+              onClick={() => {
+                const gone = shots[viewing]
+                setViewing(null)
+                removeItem(gone.i)
+              }}
+              className={button('text', 'sm', 'text-white')}
+            >
+              <Icon name="close" />
+              {t('customer.checkin.removeShort')}
+            </button>
+          ) : undefined
+        }
+      />
     </Dialog>
   )
 }

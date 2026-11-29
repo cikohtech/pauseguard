@@ -20,7 +20,8 @@ const ICONS = `
   query_stats receipt_long refresh report+ rule savings schedule+ search send shield_lock+
   shield_person+ shopping_bag sms speed+ swap_horiz switch_account+ table task_alt thumb_down+
   thumb_up+ timer translate travel_explore undo verified_user+ warning+ wifi signal_cellular_alt
-  battery_full wand_stars edit_note arrow_drop_down
+  battery_full wand_stars edit_note arrow_drop_down open_in_full close_fullscreen zoom_in zoom_out
+  chevron_left
 `
   .trim()
   .split(/\s+/)

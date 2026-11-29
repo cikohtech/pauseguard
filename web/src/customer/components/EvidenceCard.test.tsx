@@ -85,3 +85,21 @@ test('renders nothing without flags', () => {
   const { container } = render(<EvidenceCard verdict="AMBER" flags={[]} message={null} sources={[]} />)
   expect(container).toBeEmptyDOMElement()
 })
+
+test('opens the screenshot full screen with the same numbered boxes, and explains the one tapped', async () => {
+  renderCard()
+  await userEvent.click(screen.getByRole('button', { name: 'View full size: chat.png' }))
+  const viewer = await screen.findByTestId('image-viewer')
+  expect(within(viewer).getByRole('heading', { name: 'chat.png' })).toBeInTheDocument()
+  expect(within(viewer).getByText('Each number marks a warning sign in what you shared.')).toBeInTheDocument()
+
+  const box = within(viewer).getByRole('button', { name: 'Warning sign 2: “Safe account”' })
+  expect(box).toHaveStyle({ top: '46%', left: '3%', width: '75%', height: '9%' })
+  await userEvent.click(box)
+  expect(within(viewer).getByText("There is no such thing as a 'safe account'.")).toBeInTheDocument()
+
+  await userEvent.click(within(viewer).getByRole('button', { name: 'Close viewer' }))
+  expect(screen.queryByTestId('image-viewer')).toBeNull()
+  // the selection made in the viewer stays on the card
+  expect(screen.getByTestId('flag-box-2')).toHaveAttribute('aria-pressed', 'true')
+})
