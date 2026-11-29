@@ -120,7 +120,9 @@ job() {  # NAME SCHEDULE PATH DEADLINE DESCRIPTION
     echo "  $name created: $schedule → POST $3"
   fi
 }
-job pauseguard-reset-demo "0 */6 * * *" /api/v1/admin/reset-demo 60s \
+# 120 s, not 60: with min 0 every run is a cold start, and on 21 Oct one took 57 s before the app
+# came up (usually 8–14 s), so a 5 s reset missed a 60 s deadline and fired the alert.
+job pauseguard-reset-demo "0 */6 * * *" /api/v1/admin/reset-demo 120s \
   "Every 6 h: clear the demo personas' checks and cases, restore the seed watchlist (DEPLOYMENT §7.4)"
 job pauseguard-selftest "30 7 * * *" /api/v1/admin/selftest 120s \
   "Daily: Aisyah's GREEN scenario end to end through Gemini; 503 + alert on failure (DEPLOYMENT §7.3)"
